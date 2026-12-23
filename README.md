@@ -4,8 +4,8 @@
 
 **WACV 2027**
 
-[Kuan-Shen Chiu](https://kuanshen77.github.io/)<sup>1,4\*</sup>, [Jia-Wei Liao](https://jwliao1209.github.io/)<sup>1\*</sup>, Yu-Chieh Chao<sup>3</sup>,<br>
-[Li-Xuan Peng](https://alexpeng517.github.io/)<sup>2</sup>, [Wei-Yun Ma](https://homepage.iis.sinica.edu.tw/pages/ma/)<sup>4†</sup>, [Cheng-Fu Chou](https://www.csie.ntu.edu.tw/~ccf/)<sup>1</sup>
+[Kuan-Shen Chiu](https://kuanshen77.github.io/)<sup>1,4\*</sup>, [Jia-Wei Liao](https://jwliao1209.github.io/)<sup>1\*</sup>, Yu-Chieh Chao<sup>3</sup>, [Li-Xuan Peng](https://alexpeng517.github.io/)<sup>2</sup>,<br>
+[Wei-Yun Ma](https://homepage.iis.sinica.edu.tw/pages/ma/)<sup>4†</sup>, [Cheng-Fu Chou](https://www.csie.ntu.edu.tw/~ccf/)<sup>1</sup>
 
 <sup>1</sup>National Taiwan University &nbsp; <sup>2</sup>National Tsing Hua University<br>
 <sup>3</sup>University of California, Davis &nbsp; <sup>4</sup>Institute of Information Science, Academia Sinica
