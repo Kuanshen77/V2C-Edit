@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>V2C-Edit | VLM as an Editing Pilot: VLM-Steered Velocity Control for Flow-Based Image Editing</title>
+  <meta name="description" content="V2C-Edit is a training-free image editing framework in which a vision-language model selects the editing velocity at each timestep, balancing instruction alignment and source preservation. WACV 2027.">
+  <meta property="og:title" content="VLM as an Editing Pilot: VLM-Steered Velocity Control for Flow-Based Image Editing">
+  <meta property="og:description" content="Training-free, VLM-steered velocity control for flow-based image editing. WACV 2027.">
+  <meta property="og:image" content="https://kuanshen77.github.io/V2C-Edit/static/images/teaser.webp">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3ClinearGradient id='g'%3E%3Cstop stop-color='%23ff3131'/%3E%3Cstop offset='1' stop-color='%23ff914d'/%3E%3C/linearGradient%3E%3Crect width='32' height='32' rx='7' fill='url(%23g)'/%3E%3Cpath d='M8 9l8 15 8-15' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/academicons@1.9.5/css/academicons.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+          onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}]});"></script>
+  <style>
+    :root {
+      /* palette sampled from the WACV 2027 poster */
+      --ink: #222222;
+      --muted: #5f5b5a;
+      --line: #ebe4e2;
+      --accent: #c1202f;
+      --grad: linear-gradient(90deg, #ff3131, #ff914d);
+      --ours: #fcebee;
+      --ours-ink: #c1202f;
+      --soft: #faf1f1;
+      --s1: #6c8ec0;  --s1-bg: #e1e8f2;  --s1-ink: #35568a;
+      --s2: #f3a979;  --s2-bg: #fcede4;  --s2-ink: #9c4a14;
+      --s3: #8fa858;  --s3-bg: #e8eddd;  --s3-ink: #53691f;
+      --maxw: 1040px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: var(--ink);
+      line-height: 1.65;
+      font-size: 17px;
+      background: #fff;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+
+    /* ---------- Hero ---------- */
+    header.hero { padding: 72px 0 32px; text-align: center; }
+    .venue {
+      margin-top: 22px; font-size: 18px; line-height: 1.2; font-weight: 600; color: var(--accent);
+    }
+    h1 {
+      font-family: "Source Serif 4", Georgia, serif; font-weight: 700;
+      font-size: clamp(30px, 4.6vw, 48px); line-height: 1.15; margin: 18px auto 8px; max-width: 900px;
+      text-wrap: balance;
+    }
+    h1 .hl { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .authors { margin: 22px auto 6px; max-width: 860px; font-size: 18px; }
+    .authors span { display: inline-block; margin: 2px 10px; white-space: nowrap; }
+    .authors a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+    .authors sup { font-size: 12px; color: var(--muted); }
+    .affils { color: var(--muted); font-size: 15px; }
+    .affils span { display: inline-block; margin: 0 10px; }
+    .notes { color: var(--muted); font-size: 13.5px; margin-top: 6px; }
+    .links { margin-top: 25px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: var(--ink); color: #fff; padding: 6px 14px; border-radius: 999px;
+      font-weight: 500; font-size: 14.5px; transition: transform .15s ease, background .15s ease;
+    }
+    .btn:hover { text-decoration: none; background: var(--accent); transform: translateY(-1px); }
+    .btn svg { width: 16px; height: 16px; fill: currentColor; }
+    .btn .ai { font-size: 16px; line-height: 1; }
+
+    /* ---------- Sections ---------- */
+    section { padding: 44px 0; }
+    h2 {
+      font-family: "Source Serif 4", Georgia, serif; font-size: 30px; margin: 0 0 18px;
+      text-align: center;
+    }
+    h3 { font-size: 19px; margin: 30px 0 10px; }
+    p { margin: 0 0 14px; }
+    .lead { max-width: 820px; margin: 0 auto; text-align: justify; hyphens: auto; }
+    figure { margin: 18px 0 8px; }
+    figure img {
+      width: 100%; height: auto; display: block; border-radius: 10px;
+      background: #fff;
+    }
+    figcaption { font-size: 14.5px; color: var(--muted); margin-top: 10px; line-height: 1.55; }
+    figcaption b { color: var(--ink); }
+
+
+    /* key numbers */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 28px 0 6px; }
+    .stat { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 18px 16px; text-align: center; }
+    .stat .num { font-size: 30px; font-weight: 700; color: var(--ours-ink); line-height: 1.1; }
+    .stat .lbl { font-size: 13.5px; color: var(--muted); margin-top: 6px; }
+
+    /* method steps */
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+    .step { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; }
+    .step .k { font-size: 12.5px; font-weight: 600; color: var(--accent); letter-spacing: .06em; text-transform: uppercase; }
+    .step h3 { margin: 4px 0 8px; font-size: 18px; }
+    .step p { font-size: 15.5px; color: #333a44; margin: 0; }
+    .eq { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 6px 18px; margin: 18px 0 4px; overflow-x: auto; }
+
+    /* tables */
+    .tbl-wrap { overflow-x: auto; margin: 10px 0 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 8px 12px; text-align: center; white-space: nowrap; }
+    th { font-weight: 600; background: #f8f5f4; border-bottom: 1px solid var(--line); }
+    thead tr:first-child th { border-bottom: 1px solid var(--line); }
+    td:first-child, th:first-child { text-align: left; }
+    tbody tr + tr td { border-top: 1px solid #f3eeec; }
+    tr.ours td { background: var(--ours); }
+    tr.ours td:first-child { font-weight: 600; }
+    tr.group td { background: #f8f5f4; font-style: italic; color: var(--muted); font-size: 13.5px; }
+    .best { font-weight: 700; color: var(--ours-ink); }
+    .second { text-decoration: underline; text-underline-offset: 3px; }
+    .tnote { font-size: 13.5px; color: var(--muted); }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .two > *, .steps > * { min-width: 0; }
+
+    /* gallery */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 6px 0 14px; }
+    .tabs button {
+      font: inherit; font-size: 14.5px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+      padding: 7px 16px; border-radius: 999px; cursor: pointer; transition: all .15s ease;
+    }
+    .tabs button:hover { border-color: #d9a9a0; }
+    .tabs button[aria-selected="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .panel[hidden] { display: none; }
+
+    pre.bib {
+      margin: 0; background: #faf6f5; color: #24292f; border-radius: 12px;
+      padding: 24px 28px; font-size: 13.5px; overflow-x: auto; line-height: 1.5;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    }
+    .b-type { color: #c1202f; }
+    .b-key { color: #9c4a14; }
+    .b-field { color: #35568a; }
+    .bib-wrap { position: relative; }
+    .copy {
+      position: absolute; top: 10px; right: 10px; font: inherit; font-family: "Inter", sans-serif; font-size: 12.5px;
+      border: 1px solid var(--line); background: #fff; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+    }
+    ol.refs { max-width: 820px; margin: 0 auto; padding-left: 20px; font-size: 15px; color: #333a44; }
+    ol.refs li { margin-bottom: 8px; }
+    footer { padding: 34px 0 48px; text-align: center; font-size: 13.5px; color: var(--muted); }
+
+    /* ---------- Poster accents ---------- */
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .nb { white-space: nowrap; }
+    .two table { font-size: 13.5px; }
+    .two th, .two td { padding: 8px 7px; }
+    .tbl-wrap tr > :first-child { padding-left: 12px; }
+    .tbl-wrap tbody tr > :last-child, .tbl-wrap thead tr:first-child > :last-child { padding-right: 12px; }
+    .mid { align-items: center; }
+    .key { max-width: 820px; margin: 0 auto 26px; padding: 16px 24px; border-radius: 14px; background: var(--soft); text-align: center; text-wrap: balance; }
+    .key b { color: var(--accent); }
+    .step.s1 { background: var(--s1-bg); border-color: var(--s1); } .s1 .k { color: var(--s1-ink); }
+    .step.s2 { background: var(--s2-bg); border-color: var(--s2); } .s2 .k { color: var(--s2-ink); }
+    .step.s3 { background: var(--s3-bg); border-color: var(--s3); } .s3 .k { color: var(--s3-ink); }
+    table.main { font-size: 13.5px; }
+    table.main th, table.main td { padding: 7px 8px; }
+    table.main .sep { border-left: 1px solid var(--line); }
+    .bar { display: flex; margin: 24px 0 12px; border-radius: 10px; overflow: hidden; }
+    .seg { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 12px 14px; background: #d4d1d0; line-height: 1.35; font-size: 14.5px; }
+    .seg + .seg { border-left: 1px solid #fff; }
+    .seg b { font-size: 18px; }
+    .seg:nth-child(3) { background: #e0dddc; }
+    .seg:nth-child(4) { background: #ebe8e7; }
+    .ours-seg { background: var(--grad); }
+    .takeaway { margin-top: 40px; padding: 22px 28px; border-radius: 14px; background: var(--soft); }
+    .takeaway h3 { margin: 0 0 6px; color: var(--accent); }
+    .takeaway p { margin: 0; }
+
+    /* ---------- Table of contents ---------- */
+    section[id] { scroll-margin-top: 8px; }
+    .toc { display: none; }
+    @media (min-width: 1200px) {
+      .toc {
+        display: block; position: fixed; top: 160px;
+        left: max(24px, calc((100vw - var(--maxw)) / 2 - 260px)); width: 170px; z-index: 10;
+      }
+      .toc ul { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
+      .toc a {
+        display: block; padding: 5px 0 5px 16px; margin-left: -1px; border-left: 2px solid transparent;
+        color: var(--muted); font-size: 14.5px; line-height: 1.35; transition: color .15s ease, border-color .15s ease;
+      }
+      .toc a:hover { color: var(--ink); text-decoration: none; }
+      .toc a.active { color: var(--ink); font-weight: 600; border-left-color: var(--accent); }
+      .wrap { margin-left: max(220px, calc((100vw - var(--maxw)) / 2)); margin-right: auto; }
+    }
+    @media (max-width: 760px) {
+      .bar { flex-direction: column; }
+      .seg { flex-direction: row; justify-content: space-between; align-items: center; padding: 10px 14px; }
+      body { font-size: 16px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .steps, .two { grid-template-columns: 1fr; }
+      header.hero { padding-top: 48px; }
+    }
+  </style>
+</head>
+<body>
+
+<nav class="toc" aria-label="Contents">
+  <ul>
+    <li><a href="#abstract">Abstract</a></li>
+    <li><a href="#motivation">Motivation</a></li>
+    <li><a href="#method">Method</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#qualitative">Qualitative Results</a></li>
+    <li><a href="#user-study">User Study</a></li>
+    <li><a href="#ablation">Ablation Study</a></li>
+    <li><a href="#citation">Citation</a></li>
+    <li><a href="#references">References</a></li>
+  </ul>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <h1><span class="hl">VLM as an Editing Pilot:</span> <span class="nb">VLM-Steered</span> Velocity Control for Flow-Based Image Editing</h1>
+
+    <div class="authors">
+      <span><a href="https://kuanshen77.github.io/">Kuan-Shen Chiu</a><sup>1,4*</sup></span>
+      <span><a href="https://jwliao1209.github.io/">Jia-Wei Liao</a><sup>1*</sup></span>
+      <span>Yu-Chieh Chao<sup>3</sup></span>
+      <br>
+      <span><a href="https://alexpeng517.github.io/">Li-Xuan Peng</a><sup>2</sup></span>
+      <span><a href="https://homepage.iis.sinica.edu.tw/pages/ma/">Wei-Yun Ma</a><sup>4†</sup></span>
+      <span><a href="https://www.csie.ntu.edu.tw/~ccf/">Cheng-Fu Chou</a><sup>1</sup></span>
+    </div>
+    <div class="affils">
+      <span><sup>1</sup>National Taiwan University</span>
+      <span><sup>2</sup>National Tsing Hua University</span>
+      <span><sup>3</sup>University of California, Davis</span>
+      <span><sup>4</sup>Institute of Information Science, Academia Sinica</span>
+    </div>
+    <div class="notes">* Equal contribution &nbsp;·&nbsp; † Corresponding author</div>
+
+    <div class="venue">WACV 2027</div>
+    <div class="links">
+      <a class="btn" href="https://arxiv.org/pdf/2611.10066">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm0 7V3.5L19.5 9H14zM8 13h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>
+        Paper
+      </a>
+      <a class="btn" href="https://arxiv.org/abs/2611.10066">
+        <i class="ai ai-arxiv" aria-hidden="true"></i>
+        arXiv
+      </a>
+      <a class="btn" href="https://github.com/Kuanshen77/V2C-Edit">
+        <svg viewBox="0 0 24 24"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.1c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>
+        Code
+      </a>
+      <a class="btn" href="static/poster.pdf">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm1 2v2h16V6H4zm0 4v8h7v-8H4zm9 0v3h7v-3h-7zm0 5v3h7v-3h-7z"/></svg>
+        Poster
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- Teaser -->
+<section style="padding-top:8px">
+  <div class="wrap">
+    <figure>
+      <img src="static/images/teaser.webp" alt="Editing a hotel bed photo with the instruction “Add a dog”: FlowEdit leaves the bed empty, a fixed switch changes the whole room, and V2C-Edit adds a dog while keeping the room" width="2394" height="852">
+      <figcaption>
+        <b>“Add a dog.” Why is the bed still empty?</b> FlowEdit ties the edit tightly to the source, so the dog that starts to appear in the preview fades away and the output barely changes. Switching the coupling off at a fixed point brings the dog in, but alters the rest of the room. V2C-Edit lets a vision-language model choose the velocity at every timestep: the dog appears and the room stays.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- Abstract -->
+<section id="abstract">
+  <div class="wrap">
+    <h2>Abstract</h2>
+    <div class="lead">
+      <p>Text-guided image editing requires realizing the requested semantic change while preserving content unrelated to the instruction. FlowEdit provides an efficient inversion-free solution, but its source-anchored coupling can become overly restrictive, causing <i>zero-edit</i>, where the output remains close to the source and the requested change fails to emerge. We find that source coupling directly governs the preservation–editing trade-off, while a fixed coupling schedule cannot adapt to timestep-specific editing needs.</p>
+      <p>Motivated by this observation, we propose <b>V2C-Edit</b>, a training-free VLM-steered velocity control framework. V2C-Edit constructs complementary coupling-controlled velocities and dynamically selects among them using <b>Instruction-Level Similarity (ILS)</b>, which evaluates whether the predicted transformation follows the editing instruction. Adaptive spatial masking further preserves regions unrelated to the edit. Experiments on MagicBrush and PIE-Bench with FLUX and Stable Diffusion 3 show that V2C-Edit consistently improves instruction alignment over FlowEdit while maintaining competitive structural preservation, and that ILS better reflects editing effectiveness than target-caption CLIP similarity.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="num">53.8%</div><div class="lbl">of user-study choices,<br>among four methods</div></div>
+      <div class="stat"><div class="num">+0.51</div><div class="lbl">GPT instruction alignment over<br>FlowEdit (MagicBrush, FLUX)</div></div>
+      <div class="stat"><div class="num">2.43%</div><div class="lbl">ILS anomaly rate,<br>vs. 35.88% for CLIP</div></div>
+      <div class="stat"><div class="num">3×</div><div class="lbl">faster than brute-force<br>switch-point search</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Motivation -->
+<section id="motivation">
+  <div class="wrap">
+    <h2>Motivation</h2>
+
+    <h3>A fixed switching point cannot balance editing and preservation</h3>
+    <p>FlowEdit keeps the target anchored to the source until a coupling switch point \(t_{\mathrm{cs}}\). Tight coupling suppresses emerging edits; loose coupling may alter unrelated regions. One fixed value sets a single schedule for the whole trajectory, even though the coupling an edit needs can vary from step to step.</p>
+    <figure>
+      <img src="static/images/coupling_switch_point.webp" alt="Results of adding a dog at switch points 24, 14, 4 and 0, with a plot of GPT score and PSNR against the switch point" width="2400" height="432" loading="lazy">
+      <figcaption><b>Effect of the coupling switch point.</b> As \(t_{\mathrm{cs}}\) decreases, preservation (PSNR) rises but the dog disappears. In the shaded range the output is a <i>zero-edit</i>: nearly identical to the source.</figcaption>
+    </figure>
+
+    <div class="two mid" style="margin-top:34px">
+      <figure>
+        <img src="static/images/clip_vs_ils.webp" alt="A clock with Roman numerals (CLIP 0.3363, ILS 0.5937) and its edited version with English numbers (CLIP 0.3060, ILS 0.8281)" width="1784" height="1000" loading="lazy">
+      </figure>
+      <div>
+        <h3 style="margin-top:0">“English numbers.” Why is CLIP lower?</h3>
+        <p>Most of the target caption fits both images, so CLIP similarity misses the change and scores the unedited clock higher. ILS asks a different question, whether the change from source to result matches the instruction, and prefers the correct edit.</p>
+        <p><b>Judge by the edit instruction, not the target caption.</b></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Method -->
+<section id="method">
+  <div class="wrap">
+    <h2>Method</h2>
+    <div class="key"><b>Key idea:</b> At each timestep, a VLM evaluates candidate edits and dynamically selects a velocity to balance instruction adherence and source preservation.</div>
+
+    <figure>
+      <img src="static/images/pipeline.webp" alt="V2C-Edit pipeline: coupling-controlled velocities, instruction-level VLM steering, and two-stage adaptive masking, repeated at each timestep" width="2564" height="842" loading="lazy">
+      <figcaption><b>Overview of the V2C-Edit pipeline.</b> (1) Four editing velocities with different coupling behaviors are constructed. (2) A VLM scores the preview of each one, and the highest ILS wins. (3) A spatial mask is applied when semantic alignment is sufficient and the masked update maintains ILS. The loop then moves to the next timestep.</figcaption>
+    </figure>
+
+    <div class="steps">
+      <div class="step s1">
+        <div class="k">Step 1</div>
+        <h3>Coupling-controlled velocities</h3>
+        <p>Four candidates replace the fixed switch. <b>Coupled</b> is the original FlowEdit update and the most conservative. <b>One-step decoupled</b> lets source and target evolve independently for one step. <b>Extrapolated</b> pushes further in that direction. <b>Persistent decoupled</b> keeps the two apart across consecutive steps.</p>
+      </div>
+      <div class="step s2">
+        <div class="k">Step 2</div>
+        <h3>Instruction-level VLM steering</h3>
+        <p>Each candidate is extrapolated to a clean-image preview. ILS compares two hidden states from the VLM’s final layer: one for the <i>intended</i> change (source and instruction), one for the <i>realized</i> change (source and preview). The candidate with the highest ILS is kept.</p>
+      </div>
+      <div class="step s3">
+        <div class="k">Step 3</div>
+        <h3>Two-stage adaptive masking</h3>
+        <p>Once ILS is high enough, the per-pixel difference between preview and source is thresholded into a mask, so the update is concentrated on regions predicted to change. The mask is used only if it does not lower ILS.</p>
+      </div>
+    </div>
+
+    <p style="margin-top:26px">With source image \(X^{\mathrm{src}}\), instruction \(\mathcal{I}\), and candidate set \(\mathcal{V}_t\), the selected velocity is</p>
+    <div class="eq">
+      $$V_t^{*} = \operatorname*{arg\,max}_{V_t\in\mathcal{V}_t}\; \mathrm{ILS}\big(X^{\mathrm{src}},\, X_t^{\mathrm{edit}} - tV_t,\, \mathcal{I}\big), \qquad \mathrm{ILS} = \frac{\mathbf{h}_{\mathrm{int}}^{\top}\mathbf{h}_{\mathrm{edit}}}{\|\mathbf{h}_{\mathrm{int}}\|_2\,\|\mathbf{h}_{\mathrm{edit}}\|_2}$$
+    </div>
+    <p class="tnote">\(\mathbf{h}_{\mathrm{int}}\) and \(\mathbf{h}_{\mathrm{edit}}\) are the VLM representations of the intended and realized transformations, taken at the first generation position.</p>
+  </div>
+</section>
+
+<!-- Results -->
+<section id="results">
+  <div class="wrap">
+    <h2>Quantitative Results</h2>
+    <div class="tbl-wrap">
+      <table class="main">
+        <thead>
+          <tr><th rowspan="2">Method</th><th rowspan="2">Venue</th><th colspan="5">MagicBrush</th><th colspan="5" class="sep">PIE-Bench</th></tr>
+          <tr><th>CLIP ↑</th><th>IA<sub>GPT</sub> ↑</th><th>IA<sub>Gem</sub> ↑</th><th>PSNR ↑</th><th>SSIM ↑</th><th class="sep">CLIP ↑</th><th>IA<sub>GPT</sub> ↑</th><th>IA<sub>Gem</sub> ↑</th><th>PSNR ↑</th><th>SSIM ↑</th></tr>
+        </thead>
+        <tbody>
+          <tr class="group"><td colspan="12">FLUX-dev</td></tr>
+          <tr><td>RF-Edit</td><td>ICML'25</td><td>0.2721</td><td>1.48</td><td>0.83</td><td class="best">21.49</td><td class="best">0.6171</td><td class="sep">0.2359</td><td>1.83</td><td>0.96</td><td class="best">31.85</td><td class="best">0.9199</td></tr>
+          <tr><td>RF-Inversion</td><td>ICLR'25</td><td>0.2851</td><td>4.12</td><td>4.10</td><td>17.16</td><td>0.5301</td><td class="sep">0.2562</td><td>4.14</td><td>4.12</td><td>20.58</td><td>0.7087</td></tr>
+          <tr><td>DNAEdit</td><td>NeurIPS'25</td><td>0.2825</td><td class="second">5.67</td><td>4.61</td><td>19.07</td><td>0.5932</td><td class="sep">0.2566</td><td class="second">5.37</td><td>4.53</td><td>25.31</td><td>0.8831</td></tr>
+          <tr><td>FlowEdit</td><td>ICCV'25</td><td class="second">0.2865</td><td>5.56</td><td class="second">4.76</td><td>17.48</td><td>0.5694</td><td class="second sep">0.2618</td><td>5.32</td><td class="second">4.78</td><td>21.82</td><td>0.8411</td></tr>
+          <tr><td>FlowAlign</td><td>ICLR'26</td><td>0.2778</td><td>3.80</td><td>3.27</td><td class="second">20.25</td><td class="second">0.6162</td><td class="sep">0.2485</td><td>3.37</td><td>2.81</td><td class="second">27.82</td><td class="second">0.9184</td></tr>
+          <tr class="ours"><td>V2C-Edit (Ours)</td><td>WACV'27</td><td class="best">0.2891</td><td class="best">6.07</td><td class="best">5.36</td><td>17.44</td><td>0.5647</td><td class="best sep">0.2636</td><td class="best">5.85</td><td class="best">5.12</td><td>21.84</td><td>0.8414</td></tr>
+          <tr class="group"><td colspan="12">Stable Diffusion 3</td></tr>
+          <tr><td>iRFDS</td><td>ICLR'25</td><td>0.2648</td><td>3.88</td><td>2.47</td><td>16.77</td><td class="second">0.6401</td><td class="sep">0.2556</td><td>5.00</td><td>3.55</td><td>19.57</td><td>0.7464</td></tr>
+          <tr><td>DNAEdit</td><td>NeurIPS'25</td><td>0.2882</td><td>5.74</td><td>4.42</td><td class="second">19.19</td><td>0.5832</td><td class="sep">0.2644</td><td>6.11</td><td>5.08</td><td class="second">25.67</td><td class="second">0.8847</td></tr>
+          <tr><td>FlowEdit</td><td>ICCV'25</td><td class="best">0.2954</td><td class="second">6.28</td><td class="second">5.31</td><td>17.65</td><td>0.5585</td><td class="best sep">0.2750</td><td class="second">6.63</td><td class="second">5.91</td><td>22.17</td><td>0.8397</td></tr>
+          <tr><td>FlowAlign</td><td>ICLR'26</td><td>0.2795</td><td>5.10</td><td>4.30</td><td class="best">30.53</td><td class="best">0.9374</td><td class="sep">0.2504</td><td>5.13</td><td>4.24</td><td class="best">31.45</td><td class="best">0.9489</td></tr>
+          <tr class="ours"><td>V2C-Edit (Ours)</td><td>WACV'27</td><td class="second">0.2948</td><td class="best">6.45</td><td class="best">5.33</td><td>17.64</td><td>0.5612</td><td class="second sep">0.2746</td><td class="best">6.77</td><td class="best">6.00</td><td>22.49</td><td>0.8491</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tnote"><b>Bold</b>: best, <span class="second">underline</span>: second best, per backbone. IA: instruction alignment scored 0–10 by GPT-4.1 or Gemini 3.6 Flash. PSNR and SSIM are computed on unedited regions only. V2C-Edit has the best instruction alignment in every setting, with preservation close to FlowEdit. RF-Edit and FlowAlign preserve more but follow the instruction much less.</p>
+  </div>
+</section>
+
+<!-- Qualitative -->
+<section id="qualitative">
+  <div class="wrap">
+    <h2>Qualitative Results</h2>
+    <div class="tabs" role="tablist" aria-label="Qualitative results">
+      <button role="tab" aria-selected="true" aria-controls="q-flux" data-panel="q-flux">FLUX</button>
+      <button role="tab" aria-selected="false" aria-controls="q-sd3" data-panel="q-sd3">Stable Diffusion 3</button>
+      <button role="tab" aria-selected="false" aria-controls="q-flux2" data-panel="q-flux2">More on FLUX</button>
+      <button role="tab" aria-selected="false" aria-controls="q-sd32" data-panel="q-sd32">More on SD3</button>
+    </div>
+
+    <figure class="panel" role="tabpanel" id="q-flux">
+      <img src="static/images/qualitative_flux.webp" alt="FLUX comparison on “let the clock have English numbers” and “add a stained glass window effect to the image”" width="2400" height="1062" loading="lazy">
+      <figcaption><b>Top:</b> V2C-Edit replaces the Roman numerals and keeps the clock and sky. <b>Bottom:</b> the baselines miss the stained-glass look; V2C-Edit gives the most faithful stylization.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="q-sd3" hidden>
+      <img src="static/images/qualitative_sd3.webp" alt="Stable Diffusion 3 comparison on “change the chair to a dresser” and “add a flamingo”" width="2400" height="1063" loading="lazy">
+      <figcaption><b>Top:</b> V2C-Edit produces a clear dresser with no trace of the chair, while the other methods leave chair remnants or lose the scene. <b>Bottom:</b> V2C-Edit is the only method that adds a flamingo.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="q-flux2" hidden>
+      <img src="static/images/more_flux.webp" alt="Five more FLUX comparisons, including adding a sticky note, changing a wall to a park, and reducing the number of eggs" width="2400" height="2075" loading="lazy">
+      <figcaption>Additional results on FLUX, covering object addition, background change, and object removal.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="q-sd32" hidden>
+      <img src="static/images/more_sd3.webp" alt="Five more Stable Diffusion 3 comparisons, including adding a ball, opening a toilet, and making a giraffe stand" width="2010" height="2142" loading="lazy">
+      <figcaption>Additional results on Stable Diffusion 3, covering object addition, state and pose changes, and object removal.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- User study -->
+<section id="user-study">
+  <div class="wrap">
+    <h2>User Study</h2>
+    <p class="lead">For each edit, participants saw the four results anonymously and in random order, and picked the one that best follows the instruction while preserving what should stay the same.</p>
+    <div class="bar" role="img" aria-label="Share of choices: V2C-Edit 53.8%, FlowAlign 18.5%, FlowEdit 16.7%, DNAEdit 11.0%">
+      <div class="seg ours-seg" style="flex-grow:53.8"><b>53.8%</b><span>V2C-Edit (Ours)</span></div>
+      <div class="seg" style="flex-grow:18.5"><b>18.5%</b><span>FlowAlign</span></div>
+      <div class="seg" style="flex-grow:16.7"><b>16.7%</b><span>FlowEdit</span></div>
+      <div class="seg" style="flex-grow:11"><b>11.0%</b><span>DNAEdit</span></div>
+    </div>
+    <p class="tnote" style="text-align:center">70 participants · 20 MagicBrush edits · 1,400 choices</p>
+  </div>
+</section>
+
+<!-- Ablation -->
+<section id="ablation">
+  <div class="wrap">
+    <h2>Ablation Study</h2>
+
+    <div class="two">
+      <div>
+        <h3>Velocity candidates</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Candidates</th><th>CLIP ↑</th><th>IA<sub>GPT</sub> ↑</th><th>PSNR ↑</th><th>SSIM ↑</th></tr></thead>
+            <tbody>
+              <tr><td>Coupled</td><td>0.2864</td><td>5.69</td><td class="best">17.78</td><td class="best">0.5787</td></tr>
+              <tr><td>+ One-step decoupled</td><td class="second">0.2888</td><td class="second">5.91</td><td class="best">17.78</td><td class="second">0.5750</td></tr>
+              <tr><td>+ Extrapolated</td><td>0.2879</td><td class="second">5.91</td><td class="second">17.57</td><td>0.5694</td></tr>
+              <tr class="ours"><td>+ Persistent (all)</td><td class="best">0.2891</td><td class="best">6.07</td><td>17.44</td><td>0.5647</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tnote">Adding candidates raises instruction alignment from 5.69 to 6.07, at some cost in preservation.</p>
+      </div>
+      <div>
+        <h3>ILS versus CLIP as a signal</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Metric</th><th>Token</th><th>Layer</th><th>Anomaly rate ↓</th><th>Mean gap ↑</th></tr></thead>
+            <tbody>
+              <tr><td>CLIP</td><td>–</td><td>–</td><td>35.88%</td><td>0.0122</td></tr>
+              <tr><td>ILS</td><td>First</td><td>First</td><td>100%</td><td>0</td></tr>
+              <tr><td>ILS</td><td>Final</td><td>First</td><td>100%</td><td>0</td></tr>
+              <tr><td>ILS</td><td>Final</td><td>Final</td><td>16.82%</td><td>0.0533</td></tr>
+              <tr class="ours"><td>ILS</td><td>First</td><td>Final</td><td class="best">2.43%</td><td class="best">0.2044</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tnote">Anomaly rate: how often the unedited source scores at least as high as the ground-truth edit. Mean gap: ground-truth score minus source score.</p>
+      </div>
+      <div>
+        <h3>Masking threshold</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Threshold \(\tau\)</th><th>CLIP ↑</th><th>IA<sub>GPT</sub> ↑</th><th>PSNR ↑</th><th>SSIM ↑</th></tr></thead>
+            <tbody>
+              <tr><td>0.0</td><td>0.2877</td><td>5.72</td><td class="best">18.36</td><td class="best">0.5864</td></tr>
+              <tr><td>0.4</td><td>0.2877</td><td>5.76</td><td class="best">18.36</td><td class="best">0.5864</td></tr>
+              <tr><td>0.5</td><td>0.2876</td><td>5.74</td><td class="second">18.34</td><td class="second">0.5860</td></tr>
+              <tr><td>0.6</td><td>0.2881</td><td class="second">5.96</td><td>17.91</td><td>0.5762</td></tr>
+              <tr class="ours"><td>0.7</td><td class="best">0.2891</td><td class="best">6.07</td><td>17.44</td><td>0.5647</td></tr>
+              <tr><td>∞</td><td class="second">0.2886</td><td class="best">6.07</td><td>17.08</td><td>0.5535</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tnote">\(\tau=0\) masks at every step; \(\tau=\infty\) never masks. We use \(\tau=0.7\).</p>
+      </div>
+      <div>
+        <h3>Per-step control versus brute-force search</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Method</th><th>IA<sub>GPT</sub> ↑</th><th>PSNR ↑</th><th>Time (s) ↓</th><th>VRAM (GB) ↓</th></tr></thead>
+            <tbody>
+              <tr><td>FlowEdit</td><td>5.56</td><td class="best">17.48</td><td class="best">4.00</td><td class="best">36</td></tr>
+              <tr><td>Brute-force \(t_{\mathrm{cs}}\)</td><td class="best">6.22</td><td>16.18</td><td>79.99</td><td>53</td></tr>
+              <tr class="ours"><td>V2C-Edit</td><td class="second">6.07</td><td class="second">17.44</td><td class="second">26.44</td><td>53</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="tnote">Brute force tries every switch point and keeps the highest ILS. V2C-Edit comes close in alignment, preserves more, and takes about a third of the time. Measured per image on an NVIDIA H100.</p>
+      </div>
+    </div>
+    <p class="tnote">Ablations use FLUX on MagicBrush.</p>
+
+    <div class="tabs" role="tablist" aria-label="Ablation examples" style="margin-top:30px">
+      <button role="tab" aria-selected="true" aria-controls="a-cand" data-panel="a-cand">Candidates</button>
+      <button role="tab" aria-selected="false" aria-controls="a-mask" data-panel="a-mask">Masking</button>
+      <button role="tab" aria-selected="false" aria-controls="a-brute" data-panel="a-brute">Brute force</button>
+    </div>
+    <figure class="panel" role="tabpanel" id="a-cand">
+      <img src="static/images/ablation_candidate.webp" alt="Results with different sets of velocity candidates on three instructions" width="2400" height="1483" loading="lazy">
+      <figcaption><b>Different edits need different candidates.</b> The dog needs a relaxed velocity, the table lamp needs persistent decoupling, and the clock numerals need extrapolation. With all four available, the controller handles each case.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="a-mask" hidden>
+      <img src="static/images/ablation_mask.webp" alt="Results at masking thresholds 0, 0.5, 0.6, 0.7 and infinity on two instructions" width="2400" height="1032" loading="lazy">
+      <figcaption><b>Top:</b> masking too early (\(\tau \le 0.6\)) leaves the edit incomplete; \(\tau=0.7\) correctly leaves three eggs. <b>Bottom:</b> without masking (\(\tau=\infty\)) the person’s appearance and clothing change.</figcaption>
+    </figure>
+    <figure class="panel" role="tabpanel" id="a-brute" hidden>
+      <img src="static/images/brute_force.webp" alt="Source image, brute-force search result, and V2C-Edit result for “Add a dog”" width="2400" height="1138" loading="lazy">
+      <figcaption>Both methods add the dog, but brute-force search changes the bedding and furniture, while V2C-Edit keeps the room.</figcaption>
+    </figure>
+
+    <div class="takeaway">
+      <h3>Takeaway</h3>
+      <p>Coupling control enables stepwise semantic flexibility, while ILS better captures the intended semantic changes. Together they balance instruction alignment and source preservation.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Citation -->
+<section id="citation">
+  <div class="wrap">
+    <h2>Citation</h2>
+<div class="bib-wrap"><button class="copy" type="button">Copy</button>
+<pre class="bib"><code id="bibtex"><span class="b-type">@inproceedings</span>{<span class="b-key">chiu2027v2cedit</span>,
+  <span class="b-field">title</span>     = {VLM as an Editing Pilot: VLM-Steered Velocity Control for Flow-Based Image Editing},
+  <span class="b-field">author</span>    = {Chiu, Kuan-Shen and Liao, Jia-Wei and Chao, Yu-Chieh and Peng, Li-Xuan
+               and Ma, Wei-Yun and Chou, Cheng-Fu},
+  <span class="b-field">booktitle</span> = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  <span class="b-field">year</span>      = {2027}
+}</code></pre></div>
+  </div>
+</section>
+
+<!-- References -->
+<section id="references">
+  <div class="wrap">
+    <h2>References</h2>
+    <ol class="refs">
+      <li><b>FlowEdit: Inversion-Free Text-Based Editing Using Pre-Trained Flow Models</b>. <i>ICCV 2025</i>.</li>
+      <li><b>DNAEdit: Direct Noise Alignment for Text-Guided Rectified Flow Editing</b>. <i>NeurIPS 2025</i>.</li>
+      <li><b>FlowAlign: Trajectory-Regularized, Inversion-Free Flow-based Image Editing</b>. <i>ICLR 2026</i>.</li>
+      <li><b>MagicBrush: A Manually Annotated Dataset for Instruction-Guided Image Editing</b>. <i>NeurIPS 2023</i>.</li>
+      <li><b>PnP Inversion: Boosting Diffusion-Based Editing with 3 Lines of Code</b> (PIE-Bench). <i>ICLR 2024</i>.</li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    &copy; 2027 V2C-Edit. All rights reserved.
+  </div>
+</footer>
+
+<script>
+  // Qualitative tabs
+  document.querySelectorAll('.tabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      btn.parentElement.querySelectorAll('button').forEach(b => {
+        const on = b === btn;
+        b.setAttribute('aria-selected', on);
+        document.getElementById(b.dataset.panel).hidden = !on;
+      });
+    });
+  });
+  // Copy BibTeX
+  document.querySelector('.copy').addEventListener('click', e => {
+    navigator.clipboard.writeText(document.getElementById('bibtex').innerText).then(() => {
+      e.target.textContent = 'Copied';
+      setTimeout(() => (e.target.textContent = 'Copy'), 1500);
+    });
+  });
+  // Table of contents: highlight the section in view
+  (() => {
+    const links = [...document.querySelectorAll('.toc a')];
+    const secs = links.map(a => document.querySelector(a.getAttribute('href')));
+    const update = () => {
+      const y = window.innerHeight * 0.35;
+      let cur = -1;
+      secs.forEach((s, i) => { if (s.getBoundingClientRect().top <= y) cur = i; });
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 2) cur = secs.length - 1;
+      links.forEach((a, i) => a.classList.toggle('active', i === cur));
+    };
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  })();
+</script>
+</body>
+</html>
