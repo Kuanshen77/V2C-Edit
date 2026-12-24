@@ -14,6 +14,7 @@
 
 [![Project Page](https://img.shields.io/badge/Project-Page-ff6a3d)](https://kuanshen77.github.io/V2C-Edit/)
 [![arXiv](https://img.shields.io/badge/arXiv-2611.10066-b31b1b)](https://arxiv.org/abs/2611.10066)
+[![Video](https://img.shields.io/badge/YouTube-Video-red)](https://youtu.be/uPvdQ8ofsLU)
 [![Poster](https://img.shields.io/badge/Poster-PDF-c1202f)](docs/static/poster.pdf)
 
 </div>
